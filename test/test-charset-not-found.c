@@ -21,6 +21,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 #include <fribidi.h>
 
 int
@@ -45,6 +46,45 @@ main (void)
                (long) len, out);
       return 1;
     }
+
+  /* Out-of-range values must behave like FRIBIDI_CHAR_SET_NOT_FOUND
+   * at every charset entry point, not index past the handler table. */
+  {
+    const FriBidiCharSet invalid[] = {
+      (FriBidiCharSet) -1,
+      (FriBidiCharSet) (FRIBIDI_CHAR_SETS_NUM + 1)
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof (invalid) / sizeof (invalid[0]); i++)
+      {
+        FriBidiChar us[4];
+
+        strcpy (out, "garbage!");
+        len = fribidi_unicode_to_charset (invalid[i], text, 2, out);
+        if (len != 0 || out[0] != '\0')
+          {
+            fprintf (stderr, "invalid charset %d: unicode_to_charset\n",
+                     (int) invalid[i]);
+            return 1;
+          }
+        if (fribidi_charset_to_unicode (invalid[i], "ab", 2, us) != 0)
+          {
+            fprintf (stderr, "invalid charset %d: charset_to_unicode\n",
+                     (int) invalid[i]);
+            return 1;
+          }
+        if (strcmp (fribidi_char_set_name (invalid[i]), "N/A") != 0
+            || strcmp (fribidi_char_set_title (invalid[i]),
+                       "Character set not available") != 0
+            || fribidi_char_set_desc (invalid[i]) != NULL)
+          {
+            fprintf (stderr, "invalid charset %d: name/title/desc\n",
+                     (int) invalid[i]);
+            return 1;
+          }
+      }
+  }
 
   return 0;
 }
