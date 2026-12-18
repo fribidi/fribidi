@@ -107,6 +107,18 @@ static FriBidiCharSetHandler char_sets[FRIBIDI_CHAR_SETS_NUM + 1] = {
 # undef _FRIBIDI_ADD_CHAR_SET_ONE2ONE
 };
 
+static FriBidiCharSet
+fribidi_char_set_sanitize (
+  /* input */
+  FriBidiCharSet char_set
+)
+{
+  if (char_set < FRIBIDI_CHAR_SET_NOT_FOUND
+      || char_set > FRIBIDI_CHAR_SETS_NUM)
+    return FRIBIDI_CHAR_SET_NOT_FOUND;
+  return char_set;
+}
+
 static char
 fribidi_toupper (
   /* input */
@@ -156,6 +168,7 @@ fribidi_charset_to_unicode (
   FriBidiChar *us
 )
 {
+  char_set = fribidi_char_set_sanitize (char_set);
   if (char_sets[char_set].charset_to_unicode)
     return (*char_sets[char_set].charset_to_unicode) (s, len, us);
   else if (char_sets[char_set].charset_to_unicode_c)
@@ -179,6 +192,7 @@ fribidi_unicode_to_charset (
   char *s
 )
 {
+  char_set = fribidi_char_set_sanitize (char_set);
   if (char_sets[char_set].unicode_to_charset)
     return (*char_sets[char_set].unicode_to_charset) (us, len, s);
   else if (char_sets[char_set].unicode_to_charset_c)
@@ -203,6 +217,7 @@ fribidi_char_set_name (
   FriBidiCharSet char_set
 )
 {
+  char_set = fribidi_char_set_sanitize (char_set);
   return char_sets[char_set].name ? char_sets[char_set].name : "";
 }
 
@@ -212,6 +227,7 @@ fribidi_char_set_title (
   FriBidiCharSet char_set
 )
 {
+  char_set = fribidi_char_set_sanitize (char_set);
   return char_sets[char_set].title ? char_sets[char_set].
     title : fribidi_char_set_name (char_set);
 }
@@ -222,6 +238,7 @@ fribidi_char_set_desc (
   FriBidiCharSet char_set
 )
 {
+  char_set = fribidi_char_set_sanitize (char_set);
   return char_sets[char_set].desc ? char_sets[char_set].desc () : NULL;
 }
 
