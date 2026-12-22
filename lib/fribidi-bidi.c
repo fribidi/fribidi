@@ -29,6 +29,9 @@
 
 #include "common.h"
 
+#include <limits.h>
+#include <stdint.h>
+
 #include <fribidi-bidi.h>
 #include <fribidi-mirroring.h>
 #include <fribidi-brackets.h>
@@ -493,10 +496,22 @@ static fribidi_boolean pairing_node_array_push(FriBidiPairingNodeArray *arr,
   if UNLIKELY
     (arr->count == arr->capacity)
     {
-      int new_capacity = arr->capacity ? arr->capacity * 2 :
+      int new_capacity;
+      FriBidiPairingNode *new_nodes;
+
+      /* Doubling would overflow int, or the byte count would not be
+         representable in a size_t (possible on 32-bit targets);
+         refuse rather than allocating a wrapped, too-small block.
+         Mirrors the run-pool guards in fribidi-run.c. */
+      if UNLIKELY
+        (arr->capacity > INT_MAX / 2) return false;
+      new_capacity = arr->capacity ? arr->capacity * 2 :
         FRIBIDI_PAIRING_ARRAY_MIN_CAPACITY;
-      FriBidiPairingNode *new_nodes =
-        fribidi_malloc (new_capacity * sizeof (FriBidiPairingNode));
+      if UNLIKELY
+        ((size_t) new_capacity > SIZE_MAX / sizeof (FriBidiPairingNode))
+        return false;
+      new_nodes =
+        fribidi_malloc ((size_t) new_capacity * sizeof (FriBidiPairingNode));
       if UNLIKELY
         (!new_nodes) return false;
       if (arr->nodes)
@@ -691,9 +706,21 @@ fribidi_get_par_embedding_levels_ex (
               if UNLIKELY
                 (fsi_stack_size == fsi_stack_capacity)
                 {
-                  int new_capacity = fsi_stack_capacity * 2;
-                  FriBidiRun **new_stack =
-                    fribidi_malloc (new_capacity * sizeof (*new_stack));
+                  int new_capacity;
+                  FriBidiRun **new_stack;
+
+                  /* Same overflow guards as the pairing array above:
+                     doubling must not overflow int, and the byte
+                     count must be representable in a size_t. */
+                  if UNLIKELY
+                    (fsi_stack_capacity > INT_MAX / 2) break;
+                  new_capacity = fsi_stack_capacity * 2;
+                  if UNLIKELY
+                    ((size_t) new_capacity > SIZE_MAX / sizeof (*new_stack))
+                    break;
+                  new_stack =
+                    fribidi_malloc ((size_t) new_capacity *
+                                    sizeof (*new_stack));
                   if UNLIKELY
                     (!new_stack) break;
                   memcpy (new_stack, fsi_stack,
